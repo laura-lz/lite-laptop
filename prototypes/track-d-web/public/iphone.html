@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Lite Laptop Pad</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1418;
+      --pad: #17212a;
+      --ink: #f7fafc;
+      --muted: #9fb0bd;
+      --accent: #5eead4;
+      --line: #2f3d48;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; touch-action: none; }
+    .app { height: 100dvh; display: grid; grid-template-rows: 56px 1fr 96px; gap: 10px; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+    header { display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(94,234,212,.16); }
+    .title { font-weight: 750; }
+    .hint { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    #pad {
+      position: relative;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: radial-gradient(circle at 50% 38%, #20303a, var(--pad) 58%);
+      overflow: hidden;
+      touch-action: none;
+    }
+    #pad::after {
+      content: "";
+      position: absolute;
+      inset: 18px;
+      border: 1px dashed rgba(255,255,255,.12);
+      border-radius: 8px;
+    }
+    .touch {
+      position: absolute;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: rgba(94,234,212,.22);
+      border: 1px solid rgba(94,234,212,.9);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0;
+    }
+    .touch.active { opacity: 1; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #17212a;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 700;
+      touch-action: manipulation;
+    }
+    button:active { transform: translateY(1px); background: #20303a; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <span class="dot"></span>
+      <span class="title">Lite Laptop Pad</span>
+      <span id="stats" class="hint">0 packets</span>
+    </header>
+    <main id="pad"><div id="touch" class="touch"></div></main>
+    <section class="controls">
+      <button id="click">Click</button>
+      <button id="scrollUp">Scroll Up</button>
+      <button id="scrollDown">Scroll Down</button>
+    </section>
+  </div>
+
+  <script>
+    const pad = document.getElementById("pad");
+    const touch = document.getElementById("touch");
+    const stats = document.getElementById("stats");
+    const endpoint = "/event";
+    let last = null;
+    let packets = 0;
+    let pending = { dx: 0, dy: 0 };
+    let raf = 0;
+
+    function send(packet) {
+      packets += 1;
+      stats.textContent = `${packets} packets`;
+      fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(packet),
+        keepalive: true
+      }).catch(() => {
+        stats.textContent = "offline";
+      });
+    }
+
+    function flushMove() {
+      raf = 0;
+      const dx = Math.round(pending.dx);
+      const dy = Math.round(pending.dy);
+      pending = { dx: 0, dy: 0 };
+      if (dx || dy) send({ type: "move", dx, dy });
+    }
+
+    function scheduleMove(dx, dy) {
+      pending.dx += dx;
+      pending.dy += dy;
+      if (!raf) raf = requestAnimationFrame(flushMove);
+    }
+
+    pad.addEventListener("pointerdown", (event) => {
+      pad.setPointerCapture(event.pointerId);
+      last = { x: event.clientX, y: event.clientY, t: performance.now() };
+      touch.classList.add("active");
+      touch.style.left = `${event.clientX - pad.getBoundingClientRect().left}px`;
+      touch.style.top = `${event.clientY - pad.getBoundingClientRect().top}px`;
+    });
+
+    pad.addEventListener("pointermove", (event) => {
+      if (!last) return;
+      const now = { x: event.clientX, y: event.clientY, t: performance.now() };
+      const sensitivity = event.pointerType === "touch" ? 1.25 : 1;
+      scheduleMove((now.x - last.x) * sensitivity, (now.y - last.y) * sensitivity);
+      last = now;
+      touch.style.left = `${event.clientX - pad.getBoundingClientRect().left}px`;
+      touch.style.top = `${event.clientY - pad.getBoundingClientRect().top}px`;
+    });
+
+    function endPointer() {
+      last = null;
+      touch.classList.remove("active");
+    }
+
+    pad.addEventListener("pointerup", endPointer);
+    pad.addEventListener("pointercancel", endPointer);
+    pad.addEventListener("dblclick", () => send({ type: "click" }));
+    document.getElementById("click").addEventListener("click", () => send({ type: "click" }));
+    document.getElementById("scrollUp").addEventListener("click", () => send({ type: "scroll", dx: 0, dy: -10 }));
+    document.getElementById("scrollDown").addEventListener("click", () => send({ type: "scroll", dx: 0, dy: 10 }));
+  </script>
+</body>
+</html>

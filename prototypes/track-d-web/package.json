@@ -1,0 +1,12 @@
+{
+  "name": "lite-laptop-track-d-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Track D browser prototype: iPhone touchpad controls an iPad editor page over LAN.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

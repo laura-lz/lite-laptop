@@ -62,6 +62,7 @@ xcuserdata/
 *.pcap
 *.pcapng
 bt_research/
+research/track-a/
 
 # Python
 __pycache__/

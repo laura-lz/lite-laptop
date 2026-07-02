@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Lite Laptop Receiver</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101310;
+      --panel: #171c18;
+      --ink: #f3f1e8;
+      --muted: #aab2a8;
+      --accent: #6ee7b7;
+      --line: #334037;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    body { overflow: hidden; }
+    .app { height: 100dvh; display: grid; grid-template-rows: 48px 1fr 30px; }
+    header, footer { display: flex; align-items: center; gap: 12px; padding: 0 14px; border-color: var(--line); background: #111611; }
+    header { border-bottom: 1px solid var(--line); }
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.18); }
+    .dot.connected { background: var(--accent); box-shadow: 0 0 0 3px rgba(110,231,183,.18); }
+    .title { font-weight: 700; }
+    .metrics { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+    main { position: relative; min-height: 0; }
+    textarea {
+      width: 100%;
+      height: 100%;
+      resize: none;
+      border: 0;
+      outline: none;
+      padding: 22px 24px 80px;
+      background: var(--panel);
+      color: var(--ink);
+      font: 16px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      tab-size: 2;
+    }
+    #cursor {
+      position: fixed;
+      left: 50vw;
+      top: 50vh;
+      width: 22px;
+      height: 22px;
+      border: 2px solid white;
+      border-radius: 50%;
+      background: rgba(110, 231, 183, .26);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+      box-shadow: 0 0 0 5px rgba(110, 231, 183, .15);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <span id="statusDot" class="dot"></span>
+      <span class="title">Lite Laptop Receiver</span>
+      <span id="metrics" class="metrics">x 0 y 0</span>
+    </header>
+    <main>
+      <textarea id="editor" spellcheck="false">// Lite Laptop Track D
+// Open this page on iPad.
+// Open /iphone on iPhone and use it like a touchpad.
+
+function hello() {
+  return "iPhone controlled editor";
+}
+</textarea>
+      <div id="cursor"></div>
+    </main>
+    <footer id="log">Waiting for iPhone input...</footer>
+  </div>
+
+  <script>
+    const editor = document.getElementById("editor");
+    const cursor = document.getElementById("cursor");
+    const dot = document.getElementById("statusDot");
+    const metrics = document.getElementById("metrics");
+    const log = document.getElementById("log");
+
+    let x = Math.round(window.innerWidth * 0.5);
+    let y = Math.round(window.innerHeight * 0.5);
+    let connectedTimer = null;
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function setConnected() {
+      dot.classList.add("connected");
+      clearTimeout(connectedTimer);
+      connectedTimer = setTimeout(() => dot.classList.remove("connected"), 2400);
+    }
+
+    function paintCursor() {
+      cursor.style.left = `${x}px`;
+      cursor.style.top = `${y}px`;
+      metrics.textContent = `x ${Math.round(x)} y ${Math.round(y)}`;
+    }
+
+    function elementAtCursor() {
+      cursor.style.display = "none";
+      const el = document.elementFromPoint(x, y);
+      cursor.style.display = "";
+      return el || editor;
+    }
+
+    function clickAtCursor() {
+      const el = elementAtCursor();
+      for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+        el.dispatchEvent(new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          buttons: type.endsWith("down") ? 1 : 0
+        }));
+      }
+      el.focus?.();
+    }
+
+    function receive(packet) {
+      setConnected();
+      if (packet.type === "move") {
+        x = clamp(x + Number(packet.dx || 0), 0, window.innerWidth - 1);
+        y = clamp(y + Number(packet.dy || 0), 49, window.innerHeight - 31);
+        paintCursor();
+        elementAtCursor().dispatchEvent(new MouseEvent("mousemove", {
+          bubbles: true,
+          clientX: x,
+          clientY: y
+        }));
+      } else if (packet.type === "click") {
+        clickAtCursor();
+      } else if (packet.type === "scroll") {
+        editor.scrollBy({ top: Number(packet.dy || 0) * 8, left: Number(packet.dx || 0) * 8 });
+      } else if (packet.type === "key" && typeof packet.text === "string") {
+        editor.focus();
+        document.execCommand("insertText", false, packet.text);
+      }
+      log.textContent = `Last packet: ${packet.type}`;
+    }
+
+    paintCursor();
+    const events = new EventSource("/events");
+    events.onopen = () => { log.textContent = "Connected to Track D server"; };
+    events.onerror = () => { log.textContent = "Connection interrupted; retrying..."; dot.classList.remove("connected"); };
+    events.onmessage = (event) => receive(JSON.parse(event.data));
+  </script>
+</body>
+</html>

@@ -47,7 +47,11 @@ synthetic events into its own WKWebView.
 .
 ├── agent.md
 ├── FINDINGS.md
+├── SETUP.md
 ├── README.md
+├── prototypes/
+├── research/
+├── scripts/
 ├── .editorconfig
 ├── .gitattributes
 └── .gitignore
@@ -56,20 +60,23 @@ synthetic events into its own WKWebView.
 ## Workflow
 
 1. Read `agent.md` before starting a track.
-2. Record each experiment, command, result, and blocker in `FINDINGS.md`.
-3. Stop a track when its kill condition is reached.
-4. Keep prototype source in clearly named directories once implementation
+2. Follow `SETUP.md` for the local device and IPSW preparation steps.
+3. Record each experiment, command, result, and blocker in `FINDINGS.md`.
+4. Stop a track when its kill condition is reached.
+5. Keep prototype source in clearly named directories once implementation
    begins, for example `iphone-input/`, `ipad-receiver/`, or `research/`.
 
 ## Common Commands
 
-The repo does not have a build system yet. Add exact commands here as soon as
-the first Xcode project or research scripts land.
-
 ```sh
-# Example future commands
-xcodebuild -list
-xcodebuild test -scheme <SchemeName> -destination 'platform=iOS Simulator,name=iPhone 16'
+# Start the Track D web prototype
+npm --prefix prototypes/track-d-web start
+
+# Extract BluetoothManager.framework from a downloaded iPhone IPSW
+scripts/track-a-extract-bt-framework.sh ~/Downloads/<iphone-model-and-version>.ipsw
+
+# Inspect extracted Objective-C metadata and candidate HID strings
+scripts/track-a-inspect-bt-framework.sh
 ```
 
 ## Research Notes
